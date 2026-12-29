@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Status {
+  SAVED
+  APPLIED
+  INTERVIEWING
+  OFFER
+  REJECTED
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum ProposalState {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Application {
+  id        String        @id @default(uuid())
+  company   String
+  role      String
+  location  String?
+  workMode  WorkMode?
+  url       String?
+  notes     String?
+  status    Status        @default(SAVED)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  events    StatusEvent[]
+  proposal  Proposal?
+
+  @@index([status])
+}
+
+/// What the agent suggested. Kept after review, so the original suggestion
+/// can be compared with what the user actually approved.
+model Proposal {
+  id            String        @id @default(uuid())
+  postingText   String
+  extracted     Json
+  duplicateIds  String[]
+  state         ProposalState @default(PENDING)
+  createdAt     DateTime      @default(now())
+  reviewedAt    DateTime?
+  applicationId String?       @unique
+  application   Application?  @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@index([state])
+}
+
+model StatusEvent {
+  id            String      @id @default(uuid())
+  applicationId String
+  from          Status?
+  to            Status
+  at            DateTime    @default(now())
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, at])
+}
